@@ -1,0 +1,27 @@
+version: "2"
+
+formatters:
+  enable:
+    - gofmt
+
+linters:
+  enable:
+    - govet
+    - errcheck
+    - staticcheck
+    - unused
+    - ineffassign
+
+  settings:
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+
+issues:
+  exclude-dirs:
+    - internal/capi
+  exclude-rules:
+    # cgo type conversions are necessary even when they appear redundant
+    - path: ".*\\.go"
+      text: "unnecessary conversion"
