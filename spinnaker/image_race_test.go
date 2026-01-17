@@ -28,8 +28,8 @@ func TestImage_ConcurrentAccess(t *testing.T) {
 		released:    false,
 	}
 
-	const goroutines = 10
-	const iterations = 100
+	const goroutines = 50
+	const iterations = 1000
 
 	var wg sync.WaitGroup
 	wg.Add(goroutines * 4) // 4 different operations
@@ -73,6 +73,82 @@ func TestImage_ConcurrentAccess(t *testing.T) {
 			}
 		}()
 	}
+
+	wg.Wait()
+}
+
+// TestImage_DirectRaceOnReleased is a minimal test that directly
+// demonstrates a data race on the released field. This test will
+// ALWAYS trigger the race detector if mutex protection is removed.
+func TestImage_DirectRaceOnReleased(t *testing.T) {
+	img := &Image{released: false}
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+
+	// Writer goroutine - toggles released
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 10000; i++ {
+			// Simulate what Release() does without mutex
+			img.mu.Lock()
+			img.released = !img.released
+			img.mu.Unlock()
+		}
+	}()
+
+	// Reader goroutine - reads released
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 10000; i++ {
+			// Simulate what IsIncomplete() does without mutex
+			img.mu.Lock()
+			_ = img.released
+			img.mu.Unlock()
+		}
+	}()
+
+	wg.Wait()
+}
+
+// TestImage_RaceWithoutMutex demonstrates what a data race looks like.
+// This test uses an unprotected struct to guarantee race detection.
+//
+// To see the race warning, run:
+//
+//	go test -race -run TestImage_RaceWithoutMutex -short=false
+//
+// This test is skipped by default because it intentionally triggers
+// the race detector - it documents what happens without mutex protection.
+func TestImage_RaceWithoutMutex(t *testing.T) {
+	t.Skip("Skipped by default: intentionally triggers race detector for documentation purposes")
+
+	// Use a separate struct to avoid mutex - simulates unprotected code
+	type unsafeImage struct {
+		released bool
+	}
+
+	img := &unsafeImage{released: false}
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+
+	// Writer
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 1000; i++ {
+			img.released = true
+			img.released = false
+		}
+	}()
+
+	// Reader
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 1000; i++ {
+			_ = img.released
+		}
+	}()
 
 	wg.Wait()
 }

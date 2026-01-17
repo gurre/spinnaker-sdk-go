@@ -59,7 +59,4 @@ Ensure Spinnaker SDK is installed to `/opt/spinnaker` with libraries accessible.
 
 - [Spinnaker SDK Documentation](https://softwareservices.flir.com/Spinnaker/latest/index.html)
 - [FLIR Machine Vision Cameras](https://www.flir.com/browse/industrial/machine-vision-cameras/)
-
-## License
-
-See LICENSE file.
+- https://www.teledynevisionsolutions.com/support/support-center/application-note/iis/using-spinnaker-on-arm-and-embedded-systems/
