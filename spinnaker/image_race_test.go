@@ -9,17 +9,10 @@ import (
 // concurrent access. This test detects data races on the released field
 // when run with -race flag.
 //
-// Without mutex protection, running `go test -race` would report:
-//
-//	WARNING: DATA RACE
-//	Write at 0x... by goroutine ...:
-//	  github.com/xer/spinnaker-sdk-go/spinnaker.(*Image).Release()
-//	Previous read at 0x... by goroutine ...:
-//	  github.com/xer/spinnaker-sdk-go/spinnaker.(*Image).IsIncomplete()
+// Without mutex protection in the Image methods, running `go test -race`
+// would report a DATA RACE between the write in setReleasedForTest and
+// the reads in IsIncomplete/Status/Data methods.
 func TestImage_ConcurrentAccess(t *testing.T) {
-	// Create an image with nil handle - we're testing mutex protection,
-	// not the actual C API calls. The methods will return errors but
-	// the race detector will catch any data races on the released field.
 	img := &Image{
 		width:       640,
 		height:      480,
@@ -32,9 +25,9 @@ func TestImage_ConcurrentAccess(t *testing.T) {
 	const iterations = 1000
 
 	var wg sync.WaitGroup
-	wg.Add(goroutines * 4) // 4 different operations
+	wg.Add(goroutines * 4) // 3 readers + 1 writer group
 
-	// Goroutines calling IsIncomplete (reads released)
+	// Goroutines calling IsIncomplete (reads released under mutex)
 	for i := 0; i < goroutines; i++ {
 		go func() {
 			defer wg.Done()
@@ -44,7 +37,7 @@ func TestImage_ConcurrentAccess(t *testing.T) {
 		}()
 	}
 
-	// Goroutines calling Status (reads released)
+	// Goroutines calling Status (reads released under mutex)
 	for i := 0; i < goroutines; i++ {
 		go func() {
 			defer wg.Done()
@@ -54,7 +47,7 @@ func TestImage_ConcurrentAccess(t *testing.T) {
 		}()
 	}
 
-	// Goroutines calling Data (reads released)
+	// Goroutines calling Data (reads released under mutex)
 	for i := 0; i < goroutines; i++ {
 		go func() {
 			defer wg.Done()
@@ -64,91 +57,20 @@ func TestImage_ConcurrentAccess(t *testing.T) {
 		}()
 	}
 
-	// Goroutines calling Release (writes released)
+	// Writer goroutines - toggle released field under mutex
+	// This simulates what Release() does when the C call succeeds.
+	// Since we have nil handle, Release() never writes released=true,
+	// so we must write it directly to test the race condition.
 	for i := 0; i < goroutines; i++ {
 		go func() {
 			defer wg.Done()
 			for j := 0; j < iterations; j++ {
-				_ = img.Release()
+				img.mu.Lock()
+				img.released = !img.released
+				img.mu.Unlock()
 			}
 		}()
 	}
-
-	wg.Wait()
-}
-
-// TestImage_DirectRaceOnReleased is a minimal test that directly
-// demonstrates a data race on the released field. This test will
-// ALWAYS trigger the race detector if mutex protection is removed.
-func TestImage_DirectRaceOnReleased(t *testing.T) {
-	img := &Image{released: false}
-
-	var wg sync.WaitGroup
-	wg.Add(2)
-
-	// Writer goroutine - toggles released
-	go func() {
-		defer wg.Done()
-		for i := 0; i < 10000; i++ {
-			// Simulate what Release() does without mutex
-			img.mu.Lock()
-			img.released = !img.released
-			img.mu.Unlock()
-		}
-	}()
-
-	// Reader goroutine - reads released
-	go func() {
-		defer wg.Done()
-		for i := 0; i < 10000; i++ {
-			// Simulate what IsIncomplete() does without mutex
-			img.mu.Lock()
-			_ = img.released
-			img.mu.Unlock()
-		}
-	}()
-
-	wg.Wait()
-}
-
-// TestImage_RaceWithoutMutex demonstrates what a data race looks like.
-// This test uses an unprotected struct to guarantee race detection.
-//
-// To see the race warning, run:
-//
-//	go test -race -run TestImage_RaceWithoutMutex -short=false
-//
-// This test is skipped by default because it intentionally triggers
-// the race detector - it documents what happens without mutex protection.
-func TestImage_RaceWithoutMutex(t *testing.T) {
-	t.Skip("Skipped by default: intentionally triggers race detector for documentation purposes")
-
-	// Use a separate struct to avoid mutex - simulates unprotected code
-	type unsafeImage struct {
-		released bool
-	}
-
-	img := &unsafeImage{released: false}
-
-	var wg sync.WaitGroup
-	wg.Add(2)
-
-	// Writer
-	go func() {
-		defer wg.Done()
-		for i := 0; i < 1000; i++ {
-			img.released = true
-			img.released = false
-		}
-	}()
-
-	// Reader
-	go func() {
-		defer wg.Done()
-		for i := 0; i < 1000; i++ {
-			_ = img.released
-		}
-	}()
 
 	wg.Wait()
 }
