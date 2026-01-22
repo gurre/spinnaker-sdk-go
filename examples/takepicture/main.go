@@ -6,12 +6,13 @@
 //
 // Examples:
 //
-//	takepicture                           # Save to picture.png
-//	takepicture -n 5 frame.png            # Save 5 frames as frame_0000.png, frame_0001.png, ...
-//	takepicture -exposure 20000 shot.png  # 20ms exposure
-//	takepicture -serial 12345678 out.png  # Use specific camera
-//	takepicture -format rgb out.png       # Save as RGB instead of grayscale
-//	takepicture -list                     # List available cameras
+//	takepicture                        # Save to picture.png
+//	takepicture -n 5 frame.png         # Save 5 frames as frame_0000.png, frame_0001.png, ...
+//	takepicture -exposure 20ms out.png # 20ms exposure
+//	takepicture -exposure 2s out.png   # 2 second exposure
+//	takepicture -serial 12345678 x.png # Use specific camera
+//	takepicture -format rgb out.png    # Save as RGB instead of grayscale
+//	takepicture -list                  # List available cameras
 package main
 
 import (
@@ -37,7 +38,7 @@ func main() {
 func run() error {
 	var (
 		serial      string
-		exposure    float64
+		exposure    time.Duration
 		gain        float64
 		numFrames   int
 		timeout     time.Duration
@@ -46,7 +47,7 @@ func run() error {
 	)
 
 	flag.StringVar(&serial, "serial", "", "camera serial number (default: first available)")
-	flag.Float64Var(&exposure, "exposure", 0, "exposure time in microseconds (default: camera default)")
+	flag.DurationVar(&exposure, "exposure", 0, "exposure time (e.g., 10ms, 1s) (default: camera default)")
 	flag.Float64Var(&gain, "gain", 0, "gain in dB (default: camera default)")
 	flag.IntVar(&numFrames, "n", 1, "number of frames to capture")
 	flag.DurationVar(&timeout, "timeout", 5*time.Second, "image acquisition timeout")
@@ -67,8 +68,7 @@ func run() error {
 
 	// Ensure timeout is at least as long as exposure plus margin for readout
 	if exposure > 0 {
-		exposureDuration := time.Duration(exposure) * time.Microsecond
-		minTimeout := exposureDuration + 2*time.Second
+		minTimeout := exposure + 2*time.Second
 		if timeout < minTimeout {
 			timeout = minTimeout
 		}
@@ -181,7 +181,7 @@ func getCamera(sys *spinnaker.System, serial string) (*spinnaker.Camera, error) 
 	return cameras[0], nil
 }
 
-func configureCamera(cam *spinnaker.Camera, exposure, gain float64) error {
+func configureCamera(cam *spinnaker.Camera, exposure time.Duration, gain float64) error {
 	nm, err := cam.NodeMap()
 	if err != nil {
 		return err
@@ -199,10 +199,11 @@ func configureCamera(cam *spinnaker.Camera, exposure, gain float64) error {
 			_ = autoExp.SetEnumValue("Off")
 		}
 		if expNode, err := nm.Node("ExposureTime"); err == nil && expNode.IsWritable() {
-			if err := expNode.SetFloat(exposure); err != nil {
+			exposureUs := float64(exposure.Microseconds())
+			if err := expNode.SetFloat(exposureUs); err != nil {
 				return fmt.Errorf("set exposure: %w", err)
 			}
-			fmt.Printf("Exposure: %.0f us\n", exposure)
+			fmt.Printf("Exposure: %v\n", exposure)
 		}
 	}
 
