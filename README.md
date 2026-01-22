@@ -44,6 +44,36 @@ The typical workflow is:
 
 See `spinnaker/doc.go` for detailed package documentation and usage examples.
 
+## Testing
+
+### Unit Tests
+
+Run unit tests (no camera required):
+
+```bash
+go test -race ./...
+```
+
+### Integration Tests
+
+Integration tests require a connected Spinnaker-compatible camera over USB or GigE.
+
+```bash
+go test -v -tags=integration -race -count=1 ./spinnaker/...
+```
+
+The integration tests verify:
+- System initialization and SDK version detection
+- Camera discovery and enumeration
+- Camera init/deinit lifecycle
+- NodeMap access (Width, ExposureTime, PixelFormat)
+- Image acquisition and frame properties
+- Image conversion to `image.Gray` and `image.RGBA`
+- Multiple frame capture with monotonic frameID/timestamp
+- Resource cleanup and error handling
+
+Tests skip gracefully if no camera is connected.
+
 ## Platform Notes
 
 ### macOS
@@ -60,3 +90,5 @@ Ensure Spinnaker SDK is installed to `/opt/spinnaker` with libraries accessible.
 - [Spinnaker SDK Documentation](https://softwareservices.flir.com/Spinnaker/latest/index.html)
 - [FLIR Machine Vision Cameras](https://www.flir.com/browse/industrial/machine-vision-cameras/)
 - https://www.teledynevisionsolutions.com/support/support-center/application-note/iis/using-spinnaker-on-arm-and-embedded-systems/
+- https://github.com/Teledyne-MV/Spinnaker-Examples
+
