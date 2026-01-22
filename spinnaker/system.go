@@ -75,6 +75,10 @@ func (s *System) Close() error {
 		return ErrAlreadyClosed
 	}
 
+	// Force GC to run any pending camera finalizers before releasing system.
+	// This helps prevent libusb race conditions during USB cleanup.
+	runtime.GC()
+
 	if err := checkErr(capi.SystemReleaseInstance(s.handle), "SystemReleaseInstance"); err != nil {
 		return err
 	}
