@@ -66,9 +66,10 @@ func run() error {
 
 	flag.Parse()
 
-	// Ensure timeout is at least as long as exposure plus margin for readout
+	// Ensure timeout is at least as long as exposure plus margin for readout.
+	// Long exposures need extra margin for sensor readout and processing.
 	if exposure > 0 {
-		minTimeout := exposure + 2*time.Second
+		minTimeout := exposure*2 + 5*time.Second
 		if timeout < minTimeout {
 			timeout = minTimeout
 		}
