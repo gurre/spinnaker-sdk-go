@@ -65,6 +65,15 @@ func run() error {
 
 	flag.Parse()
 
+	// Ensure timeout is at least as long as exposure plus margin for readout
+	if exposure > 0 {
+		exposureDuration := time.Duration(exposure) * time.Microsecond
+		minTimeout := exposureDuration + 2*time.Second
+		if timeout < minTimeout {
+			timeout = minTimeout
+		}
+	}
+
 	// Determine output path
 	output := "picture.png"
 	if flag.NArg() > 0 {
