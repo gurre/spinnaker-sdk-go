@@ -118,3 +118,8 @@ sdk/
 
 # Compiled binaries
 basic
+
+
+*.png
+*.csv
+*.json
