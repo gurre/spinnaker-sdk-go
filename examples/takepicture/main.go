@@ -48,7 +48,7 @@ func run() error {
 
 	flag.StringVar(&serial, "serial", "", "camera serial number (default: first available)")
 	flag.DurationVar(&exposure, "exposure", 0, "exposure time (e.g., 10ms, 1s) (default: camera default)")
-	flag.Float64Var(&gain, "gain", 0, "gain in dB (default: camera default)")
+	flag.Float64Var(&gain, "gain", -1, "gain in dB (default: camera default)")
 	flag.IntVar(&numFrames, "n", 1, "number of frames to capture")
 	flag.DurationVar(&timeout, "timeout", 5*time.Second, "image acquisition timeout")
 	flag.StringVar(&format, "format", "gray", "output format: gray, rgb")
@@ -111,6 +111,11 @@ func run() error {
 	// Configure camera
 	if err := configureCamera(cam, exposure, gain); err != nil {
 		return fmt.Errorf("configure camera: %w", err)
+	}
+
+	// Ensure camera is not already streaming (cleanup from previous run)
+	if cam.IsStreaming() {
+		_ = cam.EndAcquisition()
 	}
 
 	// Begin acquisition
@@ -208,8 +213,8 @@ func configureCamera(cam *spinnaker.Camera, exposure time.Duration, gain float64
 		}
 	}
 
-	// Set gain
-	if gain > 0 {
+	// Set gain (negative value means use camera default)
+	if gain >= 0 {
 		// Disable auto gain first
 		if autoGain, err := nm.Node("GainAuto"); err == nil && autoGain.IsWritable() {
 			_ = autoGain.SetEnumValue("Off")

@@ -139,6 +139,16 @@ func EnumerationGetCurrentEntry(node SpinNodeHandle, entry *SpinNodeHandle) Spin
 	return SpinError(C.spinEnumerationGetCurrentEntry(C.spinNodeHandle(node), (*C.spinNodeHandle)(unsafe.Pointer(entry))))
 }
 
+// EnumerationGetNumEntries retrieves the number of entries in an enumeration node.
+func EnumerationGetNumEntries(node SpinNodeHandle, count *SizeT) SpinError {
+	return SpinError(C.spinEnumerationGetNumEntries(C.spinNodeHandle(node), (*C.size_t)(count)))
+}
+
+// EnumerationGetEntryByIndex retrieves an entry from an enumeration node by index.
+func EnumerationGetEntryByIndex(node SpinNodeHandle, index SizeT, entry *SpinNodeHandle) SpinError {
+	return SpinError(C.spinEnumerationGetEntryByIndex(C.spinNodeHandle(node), C.size_t(index), (*C.spinNodeHandle)(unsafe.Pointer(entry))))
+}
+
 // EnumerationGetEntryByName retrieves an entry from an enumeration node by name.
 func EnumerationGetEntryByName(node SpinNodeHandle, name string, entry *SpinNodeHandle) SpinError {
 	cName := C.CString(name)

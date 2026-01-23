@@ -436,6 +436,53 @@ func (n *Node) SetEnumValue(entry string) error {
 	return nil
 }
 
+// EnumEntries returns all available entries for an enumeration node.
+//
+// Example:
+//
+//	pixelFormat, _ := nm.Node("PixelFormat")
+//	entries, err := pixelFormat.EnumEntries()
+//	if err != nil {
+//	    log.Fatal(err)
+//	}
+//	for _, e := range entries {
+//	    fmt.Println(e)
+//	}
+func (n *Node) EnumEntries() ([]string, error) {
+	if n.Type() != NodeTypeEnumeration {
+		return nil, ErrInvalidNodeType
+	}
+
+	var count capi.SizeT
+	if err := capi.EnumerationGetNumEntries(n.handle, &count); err != capi.ErrSuccess {
+		return nil, checkErr(err, "EnumerationGetNumEntries")
+	}
+
+	entries := make([]string, 0, count)
+	for i := capi.SizeT(0); i < count; i++ {
+		var entryHandle capi.SpinNodeHandle
+		if err := capi.EnumerationGetEntryByIndex(n.handle, i, &entryHandle); err != capi.ErrSuccess {
+			continue
+		}
+
+		// Check if entry is available
+		var available capi.Bool8
+		if err := capi.NodeIsAvailable(entryHandle, &available); err != capi.ErrSuccess || available != capi.True {
+			continue
+		}
+
+		buf := make([]byte, 256)
+		length, err := capi.EnumerationEntryGetSymbolic(entryHandle, buf)
+		if err != capi.ErrSuccess || length == 0 {
+			continue
+		}
+
+		entries = append(entries, string(buf[:length-1]))
+	}
+
+	return entries, nil
+}
+
 // Execute executes a command node.
 //
 // Example:
