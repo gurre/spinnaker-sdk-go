@@ -25,7 +25,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/xer/spinnaker-sdk-go/spinnaker"
+	"github.com/gurre/spinnaker-sdk-go/spinnaker"
 )
 
 func main() {

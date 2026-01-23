@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/xer/spinnaker-sdk-go/internal/capi"
+	"github.com/gurre/spinnaker-sdk-go/internal/capi"
 )
 
 // Camera represents a connection to a physical camera.

@@ -1,4 +1,4 @@
-module github.com/xer/spinnaker-sdk-go
+module github.com/gurre/spinnaker-sdk-go
 
 go 1.21
 

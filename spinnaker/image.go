@@ -7,7 +7,7 @@ import (
 	"sync"
 	"unsafe"
 
-	"github.com/xer/spinnaker-sdk-go/internal/capi"
+	"github.com/gurre/spinnaker-sdk-go/internal/capi"
 )
 
 // Image represents a captured image from a camera.

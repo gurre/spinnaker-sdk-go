@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/xer/spinnaker-sdk-go/internal/capi"
+	"github.com/gurre/spinnaker-sdk-go/internal/capi"
 )
 
 // ErrorCode represents a Spinnaker SDK error code.

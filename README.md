@@ -23,7 +23,7 @@ Tested on BFS-U3-63S4M-C (Blackfly S 6.3 MP Mono USB3).
 ## Installation
 
 ```bash
-go get github.com/xer/spinnaker-sdk-go
+go get github.com/gurre/spinnaker-sdk-go
 ```
 
 ## Quick Start

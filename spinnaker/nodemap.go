@@ -1,6 +1,6 @@
 package spinnaker
 
-import "github.com/xer/spinnaker-sdk-go/internal/capi"
+import "github.com/gurre/spinnaker-sdk-go/internal/capi"
 
 // NodeMap provides access to camera configuration nodes.
 // Follows the GenICam standard for camera feature access.

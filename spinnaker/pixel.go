@@ -1,6 +1,6 @@
 package spinnaker
 
-import "github.com/xer/spinnaker-sdk-go/internal/capi"
+import "github.com/gurre/spinnaker-sdk-go/internal/capi"
 
 // PixelFormat represents image pixel formats from the camera.
 type PixelFormat int

@@ -5,7 +5,7 @@ import (
 	"runtime"
 	"sync"
 
-	"github.com/xer/spinnaker-sdk-go/internal/capi"
+	"github.com/gurre/spinnaker-sdk-go/internal/capi"
 )
 
 // System represents the Spinnaker system singleton.
