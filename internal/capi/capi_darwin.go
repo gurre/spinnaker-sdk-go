@@ -105,13 +105,20 @@ const (
 
 // Image status constants
 const (
-	ImageStatusNoError           SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_NO_ERROR
-	ImageStatusUnknownError      SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_UNKNOWN_ERROR
-	ImageStatusCRCCheckFailed    SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_CRC_CHECK_FAILED
-	ImageStatusDataOverflow      SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_DATA_OVERFLOW
-	ImageStatusMissingPackets    SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_MISSING_PACKETS
-	ImageStatusDataIncomplete    SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_DATA_INCOMPLETE
-	ImageStatusNoSystemResources SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_NO_SYSTEM_RESOURCES
+	ImageStatusNoError                       SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_NO_ERROR
+	ImageStatusUnknownError                  SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_UNKNOWN_ERROR
+	ImageStatusCRCCheckFailed                SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_CRC_CHECK_FAILED
+	ImageStatusDataOverflow                  SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_DATA_OVERFLOW
+	ImageStatusMissingPackets                SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_MISSING_PACKETS
+	ImageStatusLeaderBufferSizeInconsistent  SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_LEADER_BUFFER_SIZE_INCONSISTENT
+	ImageStatusTrailerBufferSizeInconsistent SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_TRAILER_BUFFER_SIZE_INCONSISTENT
+	ImageStatusPacketIDInconsistent          SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_PACKETID_INCONSISTENT
+	ImageStatusMissingLeader                 SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_MISSING_LEADER
+	ImageStatusMissingTrailer                SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_MISSING_TRAILER
+	ImageStatusDataIncomplete                SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_DATA_INCOMPLETE
+	ImageStatusInfoInconsistent              SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_INFO_INCONSISTENT
+	ImageStatusChunkDataInvalid              SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_CHUNK_DATA_INVALID
+	ImageStatusNoSystemResources             SpinImageStatus = C.SPINNAKER_IMAGE_STATUS_NO_SYSTEM_RESOURCES
 )
 
 // Color processing algorithm constants

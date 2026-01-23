@@ -111,6 +111,53 @@
 //
 // For single image capture, defer is safe as shown in the examples above.
 //
+// # Long Exposure Handling
+//
+// When capturing images with long exposures (>1 second), additional care is
+// needed when cycling acquisition. After EndAcquisition(), the USB subsystem
+// needs time to reset before BeginAcquisition() can succeed.
+//
+// For workflows that start/stop acquisition per frame, use BeginAcquisitionWithRetry:
+//
+//	cfg := spinnaker.DefaultAcquisitionRetryConfig()
+//	for i := 0; i < numFrames; i++ {
+//	    if err := cam.BeginAcquisitionWithRetry(cfg); err != nil {
+//	        log.Fatal(err)
+//	    }
+//	    img, _ := cam.NextImage(timeout)
+//	    // Process...
+//	    img.Release()
+//	    cam.EndAcquisition()
+//	}
+//
+// The preferred pattern is to keep acquisition running and capture multiple frames:
+//
+//	cam.BeginAcquisition()
+//	defer cam.EndAcquisition()
+//
+//	for i := 0; i < numFrames; i++ {
+//	    // Change exposure between frames if needed
+//	    exposure.SetFloat(newValue)
+//	    img, _ := cam.NextImage(timeout)
+//	    // Process...
+//	    img.Release()
+//	}
+//
+// # Signal Handling
+//
+// When handling SIGINT or other signals during camera operation, use
+// CloseGracefully() instead of Close() to allow the USB subsystem to
+// cleanup properly. This prevents pthread mutex assertion failures in libusb.
+//
+//	sigCh := make(chan os.Signal, 1)
+//	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
+//	go func() {
+//	    <-sigCh
+//	    cam.CloseGracefully()
+//	    sys.Close()
+//	    os.Exit(0)
+//	}()
+//
 // # Platform Support
 //
 // This package supports:

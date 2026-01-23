@@ -2,6 +2,7 @@ package spinnaker
 
 import (
 	"encoding/binary"
+	"fmt"
 	"image"
 	"sync"
 	"unsafe"
@@ -145,14 +146,32 @@ type ImageStatus int
 
 // Image status constants.
 const (
-	ImageStatusNoError           ImageStatus = 0
-	ImageStatusUnknownError      ImageStatus = -1
-	ImageStatusCRCCheckFailed    ImageStatus = 1
-	ImageStatusDataOverflow      ImageStatus = 2
-	ImageStatusMissingPackets    ImageStatus = 3
-	ImageStatusDataIncomplete    ImageStatus = 9
-	ImageStatusNoSystemResources ImageStatus = 12
+	ImageStatusNoError                       ImageStatus = 0
+	ImageStatusUnknownError                  ImageStatus = -1
+	ImageStatusCRCCheckFailed                ImageStatus = 1
+	ImageStatusDataOverflow                  ImageStatus = 2
+	ImageStatusMissingPackets                ImageStatus = 3
+	ImageStatusLeaderBufferSizeInconsistent  ImageStatus = 4
+	ImageStatusTrailerBufferSizeInconsistent ImageStatus = 5
+	ImageStatusPacketIDInconsistent          ImageStatus = 6
+	ImageStatusMissingLeader                 ImageStatus = 7
+	ImageStatusMissingTrailer                ImageStatus = 8
+	ImageStatusDataIncomplete                ImageStatus = 9
+	ImageStatusInfoInconsistent              ImageStatus = 10
+	ImageStatusChunkDataInvalid              ImageStatus = 11
+	ImageStatusNoSystemResources             ImageStatus = 12
 )
+
+// String returns a human-readable description of the image status.
+// Uses the Spinnaker SDK's built-in status descriptions.
+func (s ImageStatus) String() string {
+	buf := make([]byte, 256)
+	n, err := capi.ImageGetStatusDescription(capi.SpinImageStatus(s), buf)
+	if err != capi.ErrSuccess || n == 0 {
+		return fmt.Sprintf("Unknown status (%d)", s)
+	}
+	return string(buf[:n-1]) // Remove null terminator
+}
 
 // Status returns the image capture status.
 func (i *Image) Status() ImageStatus {

@@ -133,3 +133,39 @@ func IsTimeout(err error) bool {
 	}
 	return false
 }
+
+// IsNoData returns true if the error is a no data error.
+// This can occur when the camera buffer is not ready.
+func IsNoData(err error) bool {
+	var spinErr *Error
+	if errors.As(err, &spinErr) {
+		return spinErr.Code == ErrCodeNoData
+	}
+	return false
+}
+
+// IsResourceInUse returns true if the error indicates a resource is in use.
+// This can occur when trying to begin acquisition before previous cleanup completes.
+func IsResourceInUse(err error) bool {
+	var spinErr *Error
+	if errors.As(err, &spinErr) {
+		return spinErr.Code == ErrCodeResourceInUse
+	}
+	return false
+}
+
+// IsNotAvailable returns true if the error indicates a resource is not available.
+func IsNotAvailable(err error) bool {
+	var spinErr *Error
+	if errors.As(err, &spinErr) {
+		return spinErr.Code == ErrCodeNotAvailable
+	}
+	return false
+}
+
+// IsTransientAcquisitionError returns true if the error is a transient condition
+// that may succeed on retry (NO_DATA, RESOURCE_IN_USE, NOT_AVAILABLE).
+// These errors commonly occur when restarting acquisition after long exposures.
+func IsTransientAcquisitionError(err error) bool {
+	return IsNoData(err) || IsResourceInUse(err) || IsNotAvailable(err)
+}

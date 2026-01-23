@@ -857,3 +857,99 @@ func acquireCamera(t *testing.T) *Camera {
 
 	return cameras[0]
 }
+
+// TestIntegration_BeginAcquisitionWithRetry verifies that retry mechanism
+// handles transient errors when restarting acquisition.
+// This test cycles start/stop to trigger the conditions that cause NO_DATA errors.
+func TestIntegration_BeginAcquisitionWithRetry(t *testing.T) {
+	cam := acquireCamera(t)
+	defer func() { _ = cam.Close() }()
+
+	if err := cam.Init(); err != nil {
+		t.Fatalf("Init() failed: %v", err)
+	}
+	defer func() { _ = cam.DeInit() }()
+
+	cfg := DefaultAcquisitionRetryConfig()
+
+	// First acquisition should succeed immediately
+	if err := cam.BeginAcquisitionWithRetry(cfg); err != nil {
+		t.Fatalf("BeginAcquisitionWithRetry() failed: %v", err)
+	}
+
+	// Capture one frame
+	img, err := cam.NextImage(5 * time.Second)
+	if err != nil {
+		t.Fatalf("NextImage() failed: %v", err)
+	}
+	_ = img.Release()
+
+	// End acquisition
+	if err := cam.EndAcquisition(); err != nil {
+		t.Fatalf("EndAcquisition() failed: %v", err)
+	}
+
+	// Immediately restart - this tests the retry behavior
+	// On some cameras/USB configurations this will need retries
+	if err := cam.BeginAcquisitionWithRetry(cfg); err != nil {
+		t.Fatalf("BeginAcquisitionWithRetry() after restart failed: %v", err)
+	}
+	defer func() { _ = cam.EndAcquisition() }()
+
+	// Verify we can capture again
+	img, err = cam.NextImage(5 * time.Second)
+	if err != nil {
+		t.Fatalf("NextImage() after restart failed: %v", err)
+	}
+	_ = img.Release()
+}
+
+// TestIntegration_CloseGracefully verifies that graceful close
+// doesn't cause crashes during cleanup.
+func TestIntegration_CloseGracefully(t *testing.T) {
+	cam := acquireCamera(t)
+
+	if err := cam.Init(); err != nil {
+		t.Fatalf("Init() failed: %v", err)
+	}
+
+	if err := cam.BeginAcquisition(); err != nil {
+		t.Fatalf("BeginAcquisition() failed: %v", err)
+	}
+
+	// Capture one frame to ensure streaming is active
+	img, err := cam.NextImage(5 * time.Second)
+	if err != nil {
+		t.Fatalf("NextImage() failed: %v", err)
+	}
+	_ = img.Release()
+
+	// CloseGracefully while streaming - should not crash
+	if err := cam.CloseGracefully(); err != nil {
+		t.Fatalf("CloseGracefully() failed: %v", err)
+	}
+
+	// Verify camera is closed
+	if err := cam.BeginAcquisition(); err != ErrAlreadyClosed {
+		t.Errorf("Expected ErrAlreadyClosed after CloseGracefully, got: %v", err)
+	}
+}
+
+// TestIntegration_DefaultAcquisitionRetryConfig verifies default config values
+// are sensible and applied correctly.
+func TestIntegration_DefaultAcquisitionRetryConfig(t *testing.T) {
+	cfg := DefaultAcquisitionRetryConfig()
+
+	if cfg.MaxRetries != 5 {
+		t.Errorf("MaxRetries = %d, want 5", cfg.MaxRetries)
+	}
+	if cfg.InitialDelay != 100*time.Millisecond {
+		t.Errorf("InitialDelay = %v, want 100ms", cfg.InitialDelay)
+	}
+	if cfg.MaxDelay != 2*time.Second {
+		t.Errorf("MaxDelay = %v, want 2s", cfg.MaxDelay)
+	}
+	if cfg.BackoffFactor != 2.0 {
+		t.Errorf("BackoffFactor = %f, want 2.0", cfg.BackoffFactor)
+	}
+}

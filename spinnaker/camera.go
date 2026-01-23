@@ -1,6 +1,7 @@
 package spinnaker
 
 import (
+	"fmt"
 	"runtime"
 	"sync"
 	"time"
@@ -130,6 +131,7 @@ func (c *Camera) DeInit() error {
 
 // Close releases the camera handle.
 // Automatically calls DeInit and EndAcquisition if needed.
+// Includes small delays between cleanup steps to allow USB subsystem to settle.
 func (c *Camera) Close() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -138,24 +140,76 @@ func (c *Camera) Close() error {
 		return ErrAlreadyClosed
 	}
 
+	// Mark as closed first to prevent concurrent operations
+	c.closed = true
+	runtime.SetFinalizer(c, nil)
+
 	// Stop acquisition if running
 	if c.streaming {
 		_ = capi.CameraEndAcquisition(c.handle)
 		c.streaming = false
+		// Allow USB buffer drain
+		time.Sleep(50 * time.Millisecond)
 	}
 
 	// Deinitialize if initialized
 	if c.initialized {
 		_ = capi.CameraDeInit(c.handle)
 		c.initialized = false
+		// Allow cleanup to settle
+		time.Sleep(50 * time.Millisecond)
 	}
 
 	if err := checkErr(capi.CameraRelease(c.handle), "CameraRelease"); err != nil {
 		return err
 	}
 
+	return nil
+}
+
+// CloseGracefully releases the camera with extended delays for signal-safe cleanup.
+// Use this method when handling SIGINT or other interruption scenarios where the
+// USB subsystem may need extra time to complete pending operations.
+//
+// This method is slower than Close() but more reliable when the process is
+// being interrupted, as it reduces the chance of pthread mutex assertion failures.
+//
+// Example:
+//
+//	sigCh := make(chan os.Signal, 1)
+//	signal.Notify(sigCh, syscall.SIGINT)
+//	go func() {
+//	    <-sigCh
+//	    cam.CloseGracefully()
+//	    sys.Close()
+//	    os.Exit(0)
+//	}()
+func (c *Camera) CloseGracefully() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.closed {
+		return ErrAlreadyClosed
+	}
+
+	// Mark as closed first to prevent concurrent operations
 	c.closed = true
 	runtime.SetFinalizer(c, nil)
+
+	// Extended cleanup with longer delays for signal safety
+	if c.streaming {
+		_ = capi.CameraEndAcquisition(c.handle)
+		c.streaming = false
+		time.Sleep(200 * time.Millisecond)
+	}
+
+	if c.initialized {
+		_ = capi.CameraDeInit(c.handle)
+		c.initialized = false
+		time.Sleep(200 * time.Millisecond)
+	}
+
+	_ = capi.CameraRelease(c.handle)
 	return nil
 }
 
@@ -188,6 +242,88 @@ func (c *Camera) BeginAcquisition() error {
 
 	c.streaming = true
 	return nil
+}
+
+// AcquisitionRetryConfig configures retry behavior for BeginAcquisitionWithRetry.
+// All fields have sensible defaults when zero-valued.
+type AcquisitionRetryConfig struct {
+	// MaxRetries is the maximum number of retry attempts (default: 5)
+	MaxRetries int
+	// InitialDelay is the delay before first retry (default: 100ms)
+	InitialDelay time.Duration
+	// MaxDelay is the maximum delay between retries (default: 2s)
+	MaxDelay time.Duration
+	// BackoffFactor multiplies delay after each retry (default: 2.0)
+	BackoffFactor float64
+}
+
+// DefaultAcquisitionRetryConfig returns sensible defaults for long exposure recovery.
+// These values are tuned for USB3 cameras after exposures up to 30 seconds.
+func DefaultAcquisitionRetryConfig() AcquisitionRetryConfig {
+	return AcquisitionRetryConfig{
+		MaxRetries:    5,
+		InitialDelay:  100 * time.Millisecond,
+		MaxDelay:      2 * time.Second,
+		BackoffFactor: 2.0,
+	}
+}
+
+// BeginAcquisitionWithRetry starts image acquisition with automatic retry on
+// transient errors (NO_DATA, RESOURCE_IN_USE, NOT_AVAILABLE). This is useful
+// when calling BeginAcquisition shortly after EndAcquisition, especially after
+// long exposures where the USB subsystem needs time to reset.
+//
+// For workflows that cycle acquisition per frame, use this instead of
+// BeginAcquisition to handle USB subsystem timing gracefully.
+//
+// Example:
+//
+//	cfg := spinnaker.DefaultAcquisitionRetryConfig()
+//	if err := cam.BeginAcquisitionWithRetry(cfg); err != nil {
+//	    log.Fatal(err)
+//	}
+//	defer cam.EndAcquisition()
+func (c *Camera) BeginAcquisitionWithRetry(cfg AcquisitionRetryConfig) error {
+	// Apply defaults for zero values
+	if cfg.MaxRetries == 0 {
+		cfg.MaxRetries = 5
+	}
+	if cfg.InitialDelay == 0 {
+		cfg.InitialDelay = 100 * time.Millisecond
+	}
+	if cfg.MaxDelay == 0 {
+		cfg.MaxDelay = 2 * time.Second
+	}
+	if cfg.BackoffFactor == 0 {
+		cfg.BackoffFactor = 2.0
+	}
+
+	delay := cfg.InitialDelay
+	var lastErr error
+
+	for attempt := 0; attempt <= cfg.MaxRetries; attempt++ {
+		if attempt > 0 {
+			time.Sleep(delay)
+			delay = time.Duration(float64(delay) * cfg.BackoffFactor)
+			if delay > cfg.MaxDelay {
+				delay = cfg.MaxDelay
+			}
+		}
+
+		err := c.BeginAcquisition()
+		if err == nil {
+			return nil
+		}
+
+		lastErr = err
+
+		// Only retry on transient errors
+		if !IsTransientAcquisitionError(err) {
+			return err
+		}
+	}
+
+	return fmt.Errorf("begin acquisition failed after %d retries: %w", cfg.MaxRetries, lastErr)
 }
 
 // EndAcquisition stops image acquisition.

@@ -86,6 +86,14 @@ func ImageGetStatus(image SpinImage, status *SpinImageStatus) SpinError {
 	return SpinError(C.spinImageGetStatus(C.spinImage(image), (*C.spinImageStatus)(status)))
 }
 
+// ImageGetStatusDescription returns a human-readable description for an image status.
+// This is a static function that does not require an image handle.
+func ImageGetStatusDescription(status SpinImageStatus, buf []byte) (int, SpinError) {
+	bufLen := C.size_t(len(buf))
+	err := SpinError(C.spinImageGetStatusDescription(C.spinImageStatus(status), (*C.char)(unsafe.Pointer(&buf[0])), &bufLen))
+	return int(bufLen), err
+}
+
 // ImageSave saves an image to a file.
 func ImageSave(image SpinImage, filename string, format C.spinImageFileFormat) SpinError {
 	cFilename := C.CString(filename)

@@ -124,3 +124,119 @@ func TestIsTimeout(t *testing.T) {
 		})
 	}
 }
+
+// TestIsResourceInUse verifies detection of RESOURCE_IN_USE errors.
+// This error commonly occurs when restarting acquisition too quickly.
+func TestIsResourceInUse(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{
+			name: "resource in use error",
+			err:  &Error{Code: ErrCodeResourceInUse},
+			want: true,
+		},
+		{
+			name: "other spinnaker error",
+			err:  &Error{Code: ErrCodeTimeout},
+			want: false,
+		},
+		{
+			name: "nil error",
+			err:  nil,
+			want: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := IsResourceInUse(tt.err); got != tt.want {
+				t.Errorf("IsResourceInUse() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestIsNotAvailable verifies detection of NOT_AVAILABLE errors.
+func TestIsNotAvailable(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{
+			name: "not available error",
+			err:  &Error{Code: ErrCodeNotAvailable},
+			want: true,
+		},
+		{
+			name: "other spinnaker error",
+			err:  &Error{Code: ErrCodeTimeout},
+			want: false,
+		},
+		{
+			name: "nil error",
+			err:  nil,
+			want: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := IsNotAvailable(tt.err); got != tt.want {
+				t.Errorf("IsNotAvailable() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestIsTransientAcquisitionError verifies detection of transient errors
+// that should be retried when restarting acquisition after long exposures.
+func TestIsTransientAcquisitionError(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{
+			name: "NO_DATA is transient",
+			err:  &Error{Code: ErrCodeNoData},
+			want: true,
+		},
+		{
+			name: "RESOURCE_IN_USE is transient",
+			err:  &Error{Code: ErrCodeResourceInUse},
+			want: true,
+		},
+		{
+			name: "NOT_AVAILABLE is transient",
+			err:  &Error{Code: ErrCodeNotAvailable},
+			want: true,
+		},
+		{
+			name: "TIMEOUT is not transient",
+			err:  &Error{Code: ErrCodeTimeout},
+			want: false,
+		},
+		{
+			name: "ACCESS_DENIED is not transient",
+			err:  &Error{Code: ErrCodeAccessDenied},
+			want: false,
+		},
+		{
+			name: "nil error is not transient",
+			err:  nil,
+			want: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := IsTransientAcquisitionError(tt.err); got != tt.want {
+				t.Errorf("IsTransientAcquisitionError() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
